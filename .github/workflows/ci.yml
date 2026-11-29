@@ -37,26 +37,8 @@ jobs:
           ADAPTIVE_DATABASE_URL: postgresql+asyncpg://adaptive:adaptive@127.0.0.1:1/none
           ADAPTIVE_REDIS_URL: redis://127.0.0.1:1/0
 
-  container-scan:
+  frontend:
     runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - name: Build backend image
-        run: docker build -f infra/docker/backend/Dockerfile -t adaptive-backend:ci .
-      - name: Trivy scan
-        uses: aquasecurity/trivy-action@0.28.0
-        with:
-          image-ref: adaptive-backend:ci
-          format: table
-          exit-code: "0"
-          severity: CRITICAL,HIGH
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-      - uses: gitleaks/gitleaks-action@v2
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
