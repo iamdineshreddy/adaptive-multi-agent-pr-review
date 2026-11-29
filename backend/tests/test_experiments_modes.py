@@ -21,10 +21,10 @@ def _b5_fields() -> dict[str, object]:
     }
 
 
-def test_b1_single_reviewer_publishes_all_without_selection() -> None:
+def test_b1_publishes_all_raw_findings() -> None:
     b1 = BASELINES["B1"]
-    assert b1.single_reviewer == SINGLE_REVIEWER
-    assert b1.dedup_only is True
+    assert b1.single_reviewer is None
+    assert b1.dedup_only is False
     assert b1.adaptive is False
     assert b1.budget is None
 

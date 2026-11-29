@@ -7,7 +7,7 @@ are logged.
 
 from __future__ import annotations
 
-from typing import Annotated, Any
+from typing import Any
 
 import httpx
 from fastapi import APIRouter, Depends, HTTPException
@@ -24,8 +24,6 @@ async def list_github_repos() -> list[dict[str, Any]]:
     token = settings.github_pat
     if not token:
         raise HTTPException(status_code=503, detail="GitHub PAT not configured")
-    base_url = settings.github_webhook_url.rstrip("/").replace("api.github.com", "api.github.com")
-    # Use api.github.com for user repos
     url = "https://api.github.com/user/repos"
     params = {"per_page": "100", "sort": "updated", "affiliation": "owner,collaborator"}
     async with httpx.AsyncClient(timeout=30.0) as client:

@@ -160,7 +160,9 @@ class TestBuildProvider:
 class TestBuildProviderWithKeys:
     def test_openai_with_key_builds_resilient_provider(self) -> None:
         provider = build_llm_provider(
-            Settings(llm_provider="openai", openai_api_key="sk-test", anthropic_api_key="")
+            Settings(
+                llm_provider="openai", openai_api_key="sk-test", anthropic_api_key=""
+            )
         )
         # Wrapped in ResilientLLMProvider for retry/fallback handling.
         assert isinstance(provider, ResilientLLMProvider)
@@ -168,7 +170,11 @@ class TestBuildProviderWithKeys:
 
     def test_anthropic_with_key_builds_resilient_provider(self) -> None:
         provider = build_llm_provider(
-            Settings(llm_provider="anthropic", anthropic_api_key="sk-ant-test", openai_api_key="")
+            Settings(
+                llm_provider="anthropic",
+                anthropic_api_key="sk-ant-test",
+                openai_api_key="",
+            )
         )
         assert isinstance(provider, ResilientLLMProvider)
         assert "anthropic" in provider.name

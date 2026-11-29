@@ -42,6 +42,8 @@ def _write_artifacts(tmp_path: Path, *, with_deltas: bool = True) -> tuple[Path,
             "0.500000",
             "0.125000",
             "0.400000",
+            "0.750000",
+            "0.600000",
             "4",
             "10",
         ]
