@@ -64,6 +64,17 @@ async def get_session() -> AsyncIterator[AsyncSession]:
             raise
 
 
+async def dispose_engine() -> None:
+    """Dispose the process-wide engine's pool.
+
+    Celery prefork workers reuse one process across tasks, each of which runs
+    in its own event loop via ``asyncio.run``. Connections pooled in a previous
+    loop are not usable in the new one ("Future attached to a different loop").
+    Disposing before each task guarantees a fresh pool bound to the current loop.
+    """
+    await engine.dispose()
+
+
 async def init_models() -> None:
     """Create all tables/schema (non-migration) — used by tests on dev DBs."""
     async with engine.begin() as conn:

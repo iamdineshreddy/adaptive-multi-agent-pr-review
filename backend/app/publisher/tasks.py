@@ -87,8 +87,10 @@ def publish_review_task(self: Any, review_id: str) -> dict[str, object]:
     max_retries = settings.celery_max_retries
 
     async def _run() -> PublishOutcome:
+        from app.database import dispose_engine
         from app.orchestrator.persistence import SqlOrchestratorStore
 
+        await dispose_engine()
         store = SqlOrchestratorStore()
         return await publish_review(store, _github_client(), rid, settings=settings)
 
@@ -165,8 +167,10 @@ def dequeue_pending_task() -> list[str]:
     """
 
     async def _scan() -> list[str]:
+        from app.database import dispose_engine
         from app.orchestrator.persistence import SqlOrchestratorStore
 
+        await dispose_engine()
         store = SqlOrchestratorStore()
 
         async def _dispatch(review_id: uuid.UUID) -> None:

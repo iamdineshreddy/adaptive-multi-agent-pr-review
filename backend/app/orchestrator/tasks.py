@@ -38,6 +38,9 @@ async def execute_orchestration_core(
 ) -> ReviewOutcome:
     """Run the orchestrator for one review; scope is rebuilt when not supplied."""
     uuid.UUID(review_id)  # fail fast with a clear message on bad ids
+    from app.database import dispose_engine
+
+    await dispose_engine()
     if scope_data is None:
         scope_data = await build_scope_data_for_review(uuid.UUID(review_id))
     scope = AgentScope.from_dict(scope_data)

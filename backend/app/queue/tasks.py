@@ -129,6 +129,9 @@ def enqueue_review_task(
     max_retries = settings.celery_max_retries
 
     async def _run() -> dict[str, object]:
+        from app.database import dispose_engine
+
+        await dispose_engine()
         store = RedisPriorityStore()
         try:
             return await stage_review_to_priority(
@@ -166,8 +169,10 @@ def pop_and_stage_task() -> str | None:
     """Scheduler: pop the highest-priority review and dispatch the fan-out."""
 
     async def _pop() -> PriorityEntry | None:
+        from app.database import dispose_engine
         from app.orchestrator.dispatch import OrchestrationDispatcher
 
+        await dispose_engine()
         store = RedisPriorityStore()
         try:
             return await pop_and_dispatch(store, OrchestrationDispatcher().dispatch)
