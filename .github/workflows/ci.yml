@@ -1,0 +1,49 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install dependencies
+        run: |
+          cd backend
+          python -m pip install --upgrade pip
+          pip install -e ".[all,dev]"
+      - name: Ruff lint
+        run: cd backend && ruff check .
+      - name: Ruff format
+        run: cd backend && ruff format --check .
+      - name: Mypy
+        run: cd backend && mypy app
+      - name: Tests (offline)
+        run: cd backend && pytest -q -k "not integration_compose_smoke" --ignore=tests/test_integration_compose_smoke.py
+        env:
+          ADAPTIVE_DATABASE_URL: postgresql+asyncpg://adaptive:adaptive@127.0.0.1:1/none
+          ADAPTIVE_REDIS_URL: redis://127.0.0.1:1/0
+
+  frontend:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: Install
+        run: cd frontend && npm ci
+      - name: Build
+        run: cd frontend && npm run build
+      - name: Audit
+        run: cd frontend && npm audit --audit-level=high

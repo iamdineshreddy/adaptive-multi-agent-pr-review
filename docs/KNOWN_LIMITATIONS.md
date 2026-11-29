@@ -8,5 +8,5 @@
 - **NDCG@5 and MRR** unavailable on the real corpus (no graded relevance labels); measurable only on synthetic stress corpus.
 - **Iteration delta** uses changed-file scope plumbing; dedicated GitHub diff-fetch seam is a documented later wiring pass.
 - **Implicit GitHub signals** (reactions, dismissals) are documented capability only.
-- **Frontend** is read-only dashboard; feedback submission via API only.
+- **2 moderate npm vulnerabilities** (react-router-dom) deferred — fix requires breaking upgrade to v7.
 - **Real corpus** does not activate adaptive mechanisms (budget, critical gates, redundancy groups ≥3); synthetic stress corpus covers those.
