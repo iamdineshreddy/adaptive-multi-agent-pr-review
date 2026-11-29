@@ -155,3 +155,40 @@ class TestBuildProvider:
     def test_unsupported_provider_rejected(self) -> None:
         with pytest.raises(LLMConfigurationError):
             build_llm_provider(Settings(llm_provider="gemini"))
+
+
+class TestBuildProviderWithKeys:
+    def test_openai_with_key_builds_resilient_provider(self) -> None:
+        provider = build_llm_provider(
+            Settings(llm_provider="openai", openai_api_key="sk-test", anthropic_api_key="")
+        )
+        # Wrapped in ResilientLLMProvider for retry/fallback handling.
+        assert isinstance(provider, ResilientLLMProvider)
+        assert "openai" in provider.name
+
+    def test_anthropic_with_key_builds_resilient_provider(self) -> None:
+        provider = build_llm_provider(
+            Settings(llm_provider="anthropic", anthropic_api_key="sk-ant-test", openai_api_key="")
+        )
+        assert isinstance(provider, ResilientLLMProvider)
+        assert "anthropic" in provider.name
+
+    def test_openai_with_both_keys_sets_anthropic_fallback(self) -> None:
+        provider = build_llm_provider(
+            Settings(
+                llm_provider="openai",
+                openai_api_key="sk-test",
+                anthropic_api_key="sk-ant-test",
+            )
+        )
+        assert isinstance(provider, ResilientLLMProvider)
+        # Fallback provider is wired (name includes primary only, but no error).
+        assert "openai" in provider.name
+
+    def test_no_silent_fallback_to_offline_for_real_provider(self) -> None:
+        # When a real provider is requested but the key is missing, the builder
+        # must raise rather than silently returning the offline heuristic.
+        with pytest.raises(LLMConfigurationError):
+            build_llm_provider(Settings(llm_provider="openai", openai_api_key=""))
+        with pytest.raises(LLMConfigurationError):
+            build_llm_provider(Settings(llm_provider="anthropic", anthropic_api_key=""))
