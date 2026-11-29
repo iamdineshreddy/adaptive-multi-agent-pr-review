@@ -9,13 +9,15 @@ from __future__ import annotations
 
 import json
 import os
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
 
 def capture_path() -> Path:
-    raw = os.getenv("ADAPTIVE_MEMORY_RAG_LOG", "datasets/results/memory_rag_events.jsonl")
+    raw = os.getenv(
+        "ADAPTIVE_MEMORY_RAG_LOG", "datasets/results/memory_rag_events.jsonl"
+    )
     return Path(raw)
 
 
@@ -27,7 +29,7 @@ def record_event(event: dict[str, Any]) -> Path:
     """
     path = capture_path()
     path.parent.mkdir(parents=True, exist_ok=True)
-    payload = {"timestamp_utc": datetime.now(timezone.utc).isoformat(), **event}
+    payload = {"timestamp_utc": datetime.now(UTC).isoformat(), **event}
     # Redact any obvious secret-like keys defensively.
     for key in list(payload):
         if "token" in key.lower() or "secret" in key.lower() or "key" in key.lower():

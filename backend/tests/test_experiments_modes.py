@@ -8,7 +8,6 @@ from app.experiments.modes import (
     ABLATIONS,
     BASELINES,
     DEFAULT_BUDGET,
-    SINGLE_REVIEWER,
     all_modes,
 )
 

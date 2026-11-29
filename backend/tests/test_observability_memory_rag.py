@@ -6,7 +6,7 @@ import json
 import os
 from pathlib import Path
 
-from app.observability.memory_rag import capture_path, record_event
+from app.observability.memory_rag import record_event
 
 
 def _set_env(key: str, value: str) -> None:
@@ -17,8 +17,22 @@ def test_record_event_appends_without_overwriting(tmp_path: Path) -> None:
     log = tmp_path / "events.jsonl"
     _set_env("ADAPTIVE_MEMORY_RAG_LOG", str(log))
     try:
-        record_event({"review_id": "r1", "repository_id": "repo1", "rag_executed": True, "rag_repo_hits": 3})
-        record_event({"review_id": "r2", "repository_id": "repo2", "rag_executed": False, "rag_repo_hits": None})
+        record_event(
+            {
+                "review_id": "r1",
+                "repository_id": "repo1",
+                "rag_executed": True,
+                "rag_repo_hits": 3,
+            }
+        )
+        record_event(
+            {
+                "review_id": "r2",
+                "repository_id": "repo2",
+                "rag_executed": False,
+                "rag_repo_hits": None,
+            }
+        )
         lines = log.read_text(encoding="utf-8").strip().splitlines()
         assert len(lines) == 2
         e1 = json.loads(lines[0])

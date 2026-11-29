@@ -7,10 +7,7 @@ from pathlib import Path
 
 import pytest
 
-import pytest
-
 from app.experiments.grading import (
-    GradedFinding,
     compute_grading_metrics,
     load_graded,
 )
