@@ -37,6 +37,30 @@ jobs:
           ADAPTIVE_DATABASE_URL: postgresql+asyncpg://adaptive:adaptive@127.0.0.1:1/none
           ADAPTIVE_REDIS_URL: redis://127.0.0.1:1/0
 
+  frontend:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: Install
+        run: cd frontend && npm ci
+      - name: Build
+        run: cd frontend && npm run build
+      - name: Audit
+        run: cd frontend && npm audit --audit-level=high
+
+  secret-scan:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
   container-scan:
     runs-on: ubuntu-latest
     steps:
@@ -50,14 +74,3 @@ jobs:
           format: table
           exit-code: "0"
           severity: CRITICAL,HIGH
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: "20"
-      - name: Install
-        run: cd frontend && npm ci
-      - name: Build
-        run: cd frontend && npm run build
-      - name: Audit
-        run: cd frontend && npm audit --audit-level=high
