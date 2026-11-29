@@ -68,7 +68,7 @@ jobs:
       - name: Build backend image
         run: docker build -f infra/docker/backend/Dockerfile -t adaptive-backend:ci .
       - name: Trivy scan
-        uses: aquasecurity/trivy-action@0.36.0
+        uses: aquasecurity/trivy-action@v0.36.0
         with:
           image-ref: adaptive-backend:ci
           format: table
