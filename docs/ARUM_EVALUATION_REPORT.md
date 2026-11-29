@@ -37,3 +37,18 @@ python scripts/extract_grading_template.py   # regenerate template from live rev
 # human fills relevance_grade column
 python -c "from app.experiments.grading import load_graded, compute_grading_metrics; print(compute_grading_metrics(load_graded('datasets/grading/real_pr_findings.csv')).to_dict())"
 ```
+
+## AI-assisted grading results (provisional)
+
+All 18 findings have been AI-assisted graded (not independent human ground truth).
+
+Grade distribution: 0 -> 0, 1 -> 3, 2 -> 0, 3 -> 15.
+
+Metrics (ARUM v1 ranking by utility desc):
+- NDCG@5: 1.0
+- NDCG@10: 1.0
+- MRR: 1.0
+- Precision@5: 1.0
+- Recall@5: 0.333333
+
+These are AI-assisted labels and must not be presented as independent human evaluation.
