@@ -383,3 +383,25 @@ async def test_list_pending_orders_by_priority_and_excludes_terminal() -> None:
     )
     assert str(done) not in pending
     assert pending == [str(low_id), str(REVIEW_ID)]
+
+
+async def test_publish_review_dry_run_does_not_post_or_mark() -> None:
+    store = _seed(findings=[_scheduled_finding(0, line_start=10)])
+    client_calls: list[dict] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        client_calls.append({"method": request.method, "path": request.url.path})
+        return httpx.Response(200, json={})
+
+    client = _client(handler)
+    outcome = await publish_review(
+        store, client, REVIEW_ID, settings=Settings(), dry_run=True
+    )
+    assert outcome.dry_run is True
+    assert outcome.github_review_id is None
+    assert outcome.posted == 0
+    assert client_calls == []
+    assert outcome.dry_run_payload is not None
+    assert outcome.dry_run_payload["commit_id"] == "abc123def"
+    assert outcome.dry_run_payload["number"] == 42
+    assert store.reviews[str(REVIEW_ID)]["status"] == ReviewStatus.DECIDING.value

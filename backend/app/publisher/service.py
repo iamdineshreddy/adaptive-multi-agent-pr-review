@@ -51,6 +51,8 @@ class PublishOutcome:
     posted: int
     degraded: int
     already_published: bool = False
+    dry_run: bool = False
+    dry_run_payload: dict[str, Any] | None = None
 
 
 class PublishError(RuntimeError):
@@ -127,11 +129,71 @@ async def publish_review(
     *,
     settings: Settings | None = None,
     now: datetime | None = None,
+    dry_run: bool = False,
 ) -> PublishOutcome:
     """Claim and publish one review's selected findings, idempotently."""
     cfg = settings or get_settings()
     rid = str(review_id)
     timestamp = now if now is not None else utc_now()
+
+    if dry_run:
+        # Build the exact review payload without claiming or publishing.
+        payload = await store.publication_payload(rid)
+        if payload is None:
+            raise PublishError(
+                f"review {rid} has no publication payload", retryable=False
+            )
+        candidate_findings = list(payload.get("findings") or [])
+        owner, repo = _split_full_name(str(payload["repository_full_name"]))
+        number = int(payload["pr_number"])
+        commit_id = str(payload["head_sha"])
+        capacity = cfg.publisher_max_comments_per_review
+        inline_comments: list[dict[str, Any]] = []
+        body_finding_rows: list[dict[str, Any]] = []
+        for finding in candidate_findings[:capacity]:
+            comment = _inline_comment(finding)
+            if comment.line is not None:
+                inline_comments.append(
+                    {
+                        "path": comment.path,
+                        "line": comment.line,
+                        "side": comment.side,
+                        "body": comment.body,
+                    }
+                )
+            else:
+                body_finding_rows.append(finding)
+        for finding in candidate_findings[capacity:]:
+            body_finding_rows.append(finding)
+        summary = (
+            f"Automated review of the ARUM-selected findings from **{_REVIEW_BADGE}**: "
+            f"{len(inline_comments) + len(body_finding_rows)} finding(s), "
+            f"{len(inline_comments)} inline, {len(body_finding_rows)} in body."
+        )
+        review_body = _review_body(
+            summary, [(str(f["id"]), f) for f in body_finding_rows]
+        )
+        dry_payload = {
+            "owner": owner,
+            "repo": repo,
+            "number": number,
+            "commit_id": commit_id,
+            "event": "COMMENT",
+            "body": review_body,
+            "comments": inline_comments,
+            "finding_ids": [str(f["id"]) for f in candidate_findings],
+        }
+        logger.info(
+            "publisher_dry_run", review_id=rid, findings=len(candidate_findings)
+        )
+        return PublishOutcome(
+            review_id=rid,
+            github_review_id=None,
+            posted=0,
+            degraded=0,
+            dry_run=True,
+            dry_run_payload=dry_payload,
+        )
 
     claimed = await store.claim_review_for_publication(
         rid,
