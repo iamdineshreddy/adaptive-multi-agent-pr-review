@@ -1,18 +1,18 @@
 # CI Verification Report
 
 **Date:** 2026-11-29
-**Run ID:** 46233987466
-**Commit:** 83a3a8c (main)
+**Run ID:** 46234592246
+**Commit:** 638a981 (main)
 **Workflow:** `.github/workflows/ci.yml`
 
 ## Job status
 
 | Job | Status | Duration |
 | --- | --- | --- |
-| backend | ✓ passed | 1m46s |
-| frontend | ✓ passed | 12s |
-| secret-scan | ✓ passed | 9s |
-| container-scan | ✓ passed | 1m14s |
+| backend | ✓ passed | 1m24s |
+| frontend | ✓ passed | 16s |
+| secret-scan | ✓ passed | 8s |
+| container-scan | ✓ passed | 1m16s |
 
 ## Scanner versions
 
