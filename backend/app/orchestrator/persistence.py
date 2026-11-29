@@ -1918,7 +1918,10 @@ class SqlOrchestratorStore:
         hits: list[RagHit] = []
         async with self._session_factory() as session:
             rows = await session.execute(statement, params)
-            for finding_id, resource_type, cosine in rows:
+            for row in rows:
+                finding_id = row[0]
+                resource_type = row[1]
+                cosine = row[2]
                 hits.append(
                     RagHit(
                         repository_id=str(repository_id),
