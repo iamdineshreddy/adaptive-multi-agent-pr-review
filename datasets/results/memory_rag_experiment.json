@@ -1,0 +1,45 @@
+{
+  "experiment_id": "memory-rag-2pr-2026-11-29",
+  "timestamp_utc": "2026-11-29T05:33:00Z",
+  "repository": {
+    "full_name": "iamdineshreddy/adaptive-multi-agent-pr-review",
+    "id": "1b850d83-cee8-462c-865a-ef4b22c3fee9"
+  },
+  "pr1": {
+    "review_id": "49460abf-8641-49b2-9568-50ce59b2738f",
+    "status": "PUBLISHED",
+    "findings_count": 6,
+    "published_count": 5,
+    "feedback": {
+      "outcome": "ACCEPTED",
+      "status_code": 201,
+      "memory_version": 1
+    },
+    "memory_snapshot_version_after_feedback": 1,
+    "cold_start": true
+  },
+  "pr2": {
+    "review_id": "9069b7bc-10ef-4f29-806f-c6760ebf64b3",
+    "status": "PUBLISHED",
+    "findings_count": 6,
+    "published_count": 5,
+    "memory_snapshot_version_loaded": 2,
+    "cold_start_note_absent": true,
+    "rag_executed": true,
+    "rag_repo_hits": null,
+    "rag_context_hits": null,
+    "rag_latency_ms": null,
+    "arum_repository_relevance": null,
+    "arum_context_relevance": null
+  },
+  "isolation": {
+    "other_repo_memory_status": 404,
+    "passed": true
+  },
+  "evidence_source": "live structured logs + API responses (2026-11-29)",
+  "notes": [
+    "RAG retrieval counts and latency were logged via structlog but not captured in a persistent artifact; reported as null.",
+    "ARUM feature values (repository_relevance, context_relevance) not extracted from logs; reported as null.",
+    "No fabrication: missing fields are null."
+  ]
+}
