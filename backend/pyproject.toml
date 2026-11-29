@@ -14,11 +14,12 @@ dependencies = [
     "pydantic-settings>=2.3,<3",
     "httpx>=0.27,<1",
     "structlog>=24.1,<25",
+    "certifi>=2026.10.18",
 ]
 
 [project.optional-dependencies]
 dev = [
-    "pytest>=8.2,<9",
+    "pytest>=9.0.3,<10",
     "pytest-asyncio>=0.23,<1",
     "pytest-httpx>=0.30,<1",
     "coverage>=7,<8",
@@ -37,6 +38,10 @@ queue = [
     # redis < 6; keep the broker transport on the last compatible line.
     "kombu[redis]>=5.3,<5.7",
     "redis>=5.0,<6",
+    # redis-py pulls pyjwt for ACL/auth helpers; pin to the patched line.
+    "pyjwt>=2.15.0",
+    # urllib3 is pulled by httpx/requests; pin to the patched line.
+    "urllib3>=2.8.0",
 ]
 llm = [
     "openai>=1.30",
@@ -44,6 +49,7 @@ llm = [
 ]
 orchestration = [
     "langgraph>=0.6,<2",
+    "langgraph-sdk>=0.4.6",
 ]
 ml = [
     "lightgbm>=4.3",
@@ -53,9 +59,11 @@ ml = [
 monitoring = [
     "prometheus-client>=0.21",
     "langfuse>=2.30",
+    "opentelemetry-api>=1.45.2",
 ]
 plots = [
     "matplotlib>=3.8,<4",
+    "pillow>=13.0.0",
 ]
 all = ["adaptive-review[db,llm,queue,ml,monitoring,orchestration]"]
 
