@@ -121,6 +121,10 @@ module = ["lightgbm", "numpy"]
 ignore_missing_imports = true
 
 [[tool.mypy.overrides]]
+module = ["matplotlib", "matplotlib.*"]
+ignore_missing_imports = true
+
+[[tool.mypy.overrides]]
 # LangGraph's add_node/add_conditional_edges overloads reject explicitly-typed
 # OrchestrationState node callables; the topology is proven by the orchestrator
 # graph tests, so these wiring calls skip mypy's overload resolution.

@@ -1922,8 +1922,8 @@ class SqlOrchestratorStore:
                 hits.append(
                     RagHit(
                         repository_id=str(repository_id),
-                        resource_type=resource_type,
-                        cosine=cosine,
+                        resource_type=str(resource_type),
+                        cosine=float(cosine) if cosine is not None else 0.0,
                         finding_id=None if finding_id is None else str(finding_id),
                     )
                 )
