@@ -21,6 +21,9 @@
 
 All metrics: **n/a** (no grades assigned). Do not treat as performance.
 
+Grading status: **0 of 18 findings graded**. Manual grading required before any
+NDCG/MRR/precision/recall claim. See `datasets/grading/GRADING_GUIDELINES.md`.
+
 ## Limitations
 
 - Single reviewer (no inter-rater agreement yet).
