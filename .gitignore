@@ -40,4 +40,4 @@ experiments/results/*
 Thumbs.db
 
 # --- Logs -------------------------------------------------------------------
-*.log
+*.logpip_audit.json
