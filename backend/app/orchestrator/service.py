@@ -471,7 +471,7 @@ async def _decide_findings(
             repo_overrides=(repo_settings or {}).get("arum_weights") or None,
         )
         snapshot = (
-            await _refresh_repository_memory(ctx, repository_id)
+            await _refresh_repository_memory(ctx, repository_id, review_id)
             if repository_id
             else None
         )
@@ -479,7 +479,12 @@ async def _decide_findings(
         if repository_id:
             await _sync_repository_context(ctx, repository_id, provider)
         memories = await _candidate_memories(
-            ctx, summary, snapshot, provider, repository_id=repository_id
+            ctx,
+            summary,
+            snapshot,
+            provider,
+            review_id=review_id,
+            repository_id=repository_id,
         )
         decisions = _score_candidates(review_id, summary, weights, memories)
         ranked = rank_decisions(decisions)
@@ -595,7 +600,7 @@ def _repo_float(settings: dict[str, Any], key: str, default: float) -> float:
 
 
 async def _refresh_repository_memory(
-    ctx: RunContext, repository_id: str
+    ctx: RunContext, repository_id: str, review_id: str | None = None
 ) -> dict[str, Any] | None:
     """Load the decayed memory snapshot, building it lazily on first contact.
 
@@ -603,8 +608,22 @@ async def _refresh_repository_memory(
     Phase 11 worker is the dedicated writer). With no evidence yet it stays
     ``None`` so the cold-start note is honest and the next review retries.
     """
+    import time as _time
+
+    started = _time.monotonic()
     snapshot = await ctx.store.get_repository_memory(repository_id)
     if snapshot is not None:
+        logger.info(
+            "repository_memory_loaded",
+            review_id=review_id,
+            repository_id=repository_id,
+            memory_version=None,
+            events_count=snapshot.get("events_count")
+            if isinstance(snapshot, dict)
+            else None,
+            cold_start=False,
+            latency_ms=int((_time.monotonic() - started) * 1000),
+        )
         return snapshot
     tau = ctx.settings.arum_temporal_decay_days
     lam = ctx.settings.arum_decay_lambda
@@ -612,10 +631,28 @@ async def _refresh_repository_memory(
         repository_id, max_age_days=3.0 * tau
     )
     if not events:
+        logger.info(
+            "repository_memory_cold_start",
+            review_id=review_id,
+            repository_id=repository_id,
+            memory_version=None,
+            events_count=0,
+            cold_start=True,
+            latency_ms=int((_time.monotonic() - started) * 1000),
+        )
         return None
     built = build_memory_snapshot(events, tau_days=tau, lam=lam)
-    await ctx.store.upsert_repository_memory(
+    version = await ctx.store.upsert_repository_memory(
         repository_id, built, decay_params=built["decay_params"]
+    )
+    logger.info(
+        "repository_memory_rebuilt",
+        review_id=review_id,
+        repository_id=repository_id,
+        memory_version=version,
+        events_count=len(events),
+        cold_start=False,
+        latency_ms=int((_time.monotonic() - started) * 1000),
     )
     return built
 
@@ -670,6 +707,7 @@ async def _candidate_memories(
     snapshot: Mapping[str, Any] | None,
     provider: EmbeddingsProvider,
     *,
+    review_id: str | None = None,
     repository_id: str | None,
 ) -> dict[str, CandidateMemory]:
     """RAG relevance + cached shares for every candidate (ARUM.md §2).
@@ -704,6 +742,8 @@ async def _candidate_memories(
     k = ctx.settings.arum_rag_top_k
     min_similarity = ctx.settings.arum_rag_min_similarity
     memories: dict[str, CandidateMemory] = {}
+    total_repo_hits = 0
+    total_context_hits = 0
     for finding_id, vector in zip(texts, vectors, strict=True):
         repo_hits = await ctx.store.retrieve_rag(
             repository_id=repository_id,
@@ -721,11 +761,24 @@ async def _candidate_memories(
             file_path=representatives[finding_id].file_path,
             statuses=("RESOLVED",),
         )
+        total_repo_hits += len(repo_hits)
+        total_context_hits += len(context_hits)
         memories[finding_id] = CandidateMemory(
             snapshot=snapshot,
             repository_relevance=max_relevance(repo_hits),
             context_relevance=max_relevance(context_hits),
         )
+    logger.info(
+        "rag_retrieval_summary",
+        review_id=review_id,
+        repository_id=repository_id,
+        rag_executed=True,
+        candidates=len(memories),
+        repo_hits=total_repo_hits,
+        context_hits=total_context_hits,
+        top_k=k,
+        min_similarity=min_similarity,
+    )
     return memories
 
 
