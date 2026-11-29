@@ -148,3 +148,10 @@ self-skips with a clear reason until the `docker` CLI is available; it must be
 executed on a Docker host with `pytest tests/test_integration_compose_smoke.py`.
 Until it runs, every claim above about container behaviour is pending that
 execution, not asserted.
+## GitHub integration setup
+
+- Set ADAPTIVE_GITHUB_PAT to a classic PAT with epo scope (or a fine-grained PAT with read access to pull requests) for the repositories you want reviewed.
+- Alternatively configure a GitHub App (ADAPTIVE_GITHUB_APP_ID + private key).
+- The GitHubClient (ackend/app/github/client.py) fetches PR metadata, changed files (with patches, paginated), commits, and existing reviews. It handles missing patches (binary files), pagination (100 per page), and rate limits (403/429 with X-RateLimit-Remaining: 0 are retryable).
+- Secrets are never logged; the client redacts the bearer token from error output.
+- Verify connectivity: python scripts/verify_github_pr.py (set ADAPTIVE_GITHUB_PAT first).

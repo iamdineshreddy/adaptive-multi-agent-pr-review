@@ -80,7 +80,7 @@ class TestGitHubClient:
     async def test_get_pull_request_files(self) -> None:
         def handler(request: httpx.Request) -> httpx.Response:
             assert request.url.path == "/repos/org/repo/pulls/12/files"
-            assert request.url.params["per_page"] == "300"
+            assert request.url.params["per_page"] == "100"
             return httpx.Response(200, json=FILES_JSON)
 
         client = _client(handler)
@@ -168,7 +168,53 @@ class TestGitHubClient:
         assert [c.id for c in result.comments] == [900]
         assert result.comments[0].path == "app/auth.py"
 
-    async def test_timeout_is_retryable(self) -> None:
+    async def test_get_pull_request_files_paginates(self) -> None:
+        pages = {
+            1: [
+                {
+                    "filename": f"f{i}.py",
+                    "status": "modified",
+                    "additions": 1,
+                    "deletions": 0,
+                    "changes": 1,
+                    "patch": "@@ +x",
+                }
+                for i in range(100)
+            ],
+            2: [
+                {
+                    "filename": "last.py",
+                    "status": "modified",
+                    "additions": 1,
+                    "deletions": 0,
+                    "changes": 1,
+                    "patch": "@@ +y",
+                }
+            ],
+        }
+
+        def handler(request: httpx.Request) -> httpx.Response:
+            page = int(request.url.params.get("page", "1"))
+            return httpx.Response(200, json=pages.get(page, []))
+
+        client = _client(handler)
+        files = await client.get_pull_request_files("org", "repo", 12)
+        assert len(files) == 101
+        assert files[-1].filename == "last.py"
+
+    async def test_rate_limit_403_is_retryable(self) -> None:
+        def handler(request: httpx.Request) -> httpx.Response:
+            return httpx.Response(
+                403,
+                json={"message": "API rate limit exceeded"},
+                headers={"X-RateLimit-Remaining": "0"},
+            )
+
+        client = _client(handler)
+        with pytest.raises(GitHubApiError) as exc:
+            await client.get_pull_request("org", "repo", 12)
+        assert exc.value.retryable is True
+
         def handler(request: httpx.Request) -> httpx.Response:
             raise httpx.TimeoutException("slow", request=request)
 

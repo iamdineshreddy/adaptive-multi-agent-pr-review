@@ -26,7 +26,7 @@ from app.github.schemas import (
 )
 
 _RETRYABLE_STATUS_CODES = {408, 425, 429}
-_MAX_FILES_PER_PAGE = 300
+_MAX_FILES_PER_PAGE = 100  # GitHub caps files endpoint at 3000; page in 100s
 _MAX_COMMITS_PER_PAGE = 100
 
 
@@ -88,29 +88,51 @@ class GitHubClient:
     async def get_pull_request_files(
         self, owner: str, repo: str, number: int
     ) -> list[ChangedFile]:
-        data = await self._get(
-            f"/repos/{owner}/{repo}/pulls/{number}/files",
-            params={"per_page": _MAX_FILES_PER_PAGE},
-        )
-        return [ChangedFile.model_validate(item) for item in data]
+        files: list[ChangedFile] = []
+        page = 1
+        while True:
+            data = await self._get(
+                f"/repos/{owner}/{repo}/pulls/{number}/files",
+                params={"per_page": _MAX_FILES_PER_PAGE, "page": page},
+            )
+            if not isinstance(data, list) or not data:
+                break
+            files.extend(ChangedFile.model_validate(item) for item in data)
+            if len(data) < _MAX_FILES_PER_PAGE:
+                break
+            page += 1
+            if page > 30:  # safety: GitHub caps PR files at 3000
+                break
+        return files
 
     async def get_pull_request_commits(
         self, owner: str, repo: str, number: int
     ) -> list[CommitInfo]:
-        data = await self._get(
-            f"/repos/{owner}/{repo}/pulls/{number}/commits",
-            params={"per_page": _MAX_COMMITS_PER_PAGE},
-        )
-        commits = []
-        for item in data:
-            author = item.get("author") or item.get("commit", {}).get("author") or {}
-            commits.append(
-                CommitInfo(
-                    sha=item["sha"],
-                    message=(item.get("commit") or {}).get("message", ""),
-                    author_login=author.get("login"),
-                )
+        commits: list[CommitInfo] = []
+        page = 1
+        while True:
+            data = await self._get(
+                f"/repos/{owner}/{repo}/pulls/{number}/commits",
+                params={"per_page": _MAX_COMMITS_PER_PAGE, "page": page},
             )
+            if not isinstance(data, list) or not data:
+                break
+            for item in data:
+                author = (
+                    item.get("author") or item.get("commit", {}).get("author") or {}
+                )
+                commits.append(
+                    CommitInfo(
+                        sha=item["sha"],
+                        message=(item.get("commit") or {}).get("message", ""),
+                        author_login=author.get("login"),
+                    )
+                )
+            if len(data) < _MAX_COMMITS_PER_PAGE:
+                break
+            page += 1
+            if page > 100:
+                break
         return commits
 
     async def create_pull_request_review(
@@ -157,6 +179,12 @@ class GitHubClient:
             ],
         )
 
+    async def get_pull_request_reviews(
+        self, owner: str, repo: str, number: int
+    ) -> list[dict[str, Any]]:
+        data = await self._get(f"/repos/{owner}/{repo}/pulls/{number}/reviews")
+        return data if isinstance(data, list) else []
+
     async def aclose(self) -> None:
         await self._client.aclose()
 
@@ -184,10 +212,20 @@ class GitHubClient:
             raise GitHubApiError(0, f"transport error: {exc}", retryable=True) from exc
         if response.status_code < 400:
             return response.json()
+        # GitHub rate-limit responses: 403/429 with remaining=0 or Retry-After.
+        retryable = _is_retryable(response.status_code)
+        remaining = response.headers.get("X-RateLimit-Remaining")
+        if remaining == "0":
+            retryable = True
+        if (
+            response.status_code == 403
+            and "rate limit" in _error_message(response).lower()
+        ):
+            retryable = True
         raise GitHubApiError(
             response.status_code,
             _error_message(response),
-            retryable=_is_retryable(response.status_code),
+            retryable=retryable,
         )
 
 
