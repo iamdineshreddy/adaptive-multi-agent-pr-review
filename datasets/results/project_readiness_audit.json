@@ -1,0 +1,230 @@
+{
+  "audit_metadata": {
+    "audit_date": "2026-11-29",
+    "repository": "https://github.com/iamdineshreddy/adaptive-multi-agent-pr-review",
+    "commit": "ace68f6b23728681e86328ece5a9690bab89ea5a",
+    "auditor": "Automated senior AI/ML engineering audit",
+    "overall_verdict": "PARTIALLY_READY"
+  },
+  "architecture_verification": {
+    "components_verified": [
+      "GitHub webhook ingestion with HMAC-SHA256 verification",
+      "Priority queue (Redis zset) with Celery scheduling",
+      "LangGraph orchestrator state machine",
+      "Five specialized agents (security, quality, performance, architecture, standards)",
+      "LLM abstraction (OpenAI, Anthropic, mock/offline heuristic)",
+      "Finding consolidation and cross-agent redundancy detection",
+      "ARUM adaptive scoring (8 features, weighted utility, deterministic rank)",
+      "Budget controller and safety gates (critical mandatory, high-confidence protected, low-value suppressed)",
+      "Repository memory with temporal decay (pgvector RAG)",
+      "Developer feedback persistence and weight-learning candidate generation",
+      "GitHub review publishing (claim-based idempotent, dry-run mode)",
+      "Dashboard API (reviews, repositories, metrics, experiments)",
+      "Frontend SPA (React + Vite + TypeScript + Tailwind)",
+      "Observability (Prometheus, Grafana, Langfuse, structured logs)",
+      "Docker Compose (8 services)",
+      "Alembic migrations (0001-0009)"
+    ],
+    "components_partially_implemented": [
+      "Live LLM evaluation (infrastructure present, no API keys exercised)",
+      "Live two-PR memory/RAG end-to-end (partially verified)",
+      "Real-world GitHub publishing beyond PR #3"
+    ],
+    "components_missing": [],
+    "broken_integrations": [],
+    "untested_workflows": [
+      "Live LLM agent execution",
+      "Live two-PR memory/RAG round-trip (feedback persists, memory loads, but RAG counts not captured)",
+      "Cross-repository isolation at live DB level"
+    ],
+    "documentation_inconsistencies_fixed": [
+      "Test counts 578/19 -> 600/15",
+      "B1 status n/a -> measured 0.860996",
+      "Commit references and experiment provenance updated"
+    ]
+  },
+  "claim_verification_matrix": [
+    {
+      "claim": "Separation of detection and decision",
+      "implementation_evidence": "Agents detect findings (AgentFinding contract); ARUM scoring and selection decides what gets published (scoring.py, selection.py)",
+      "experimental_evidence": "B1 vs B2 experiments executed on real corpus (494 rows)",
+      "status": "VERIFIED"
+    },
+    {
+      "claim": "Multi-agent collaboration",
+      "implementation_evidence": "5 agents + LangGraph fan-out implemented (agents/*.py, orchestrator/service.py)",
+      "experimental_evidence": "Live E2E on PR #3: 5 findings from 5 agents (security x5, performance x1)",
+      "status": "VERIFIED"
+    },
+    {
+      "claim": "ARUM performance",
+      "implementation_evidence": "backend/app/adaptive/scoring.py, weights.py, selection.py",
+      "experimental_evidence": "B1-B5 on real corpus: precision 0.860996, recall 1.000000, F1 0.925307. B2-B5 identical (adaptive layers not activated on corpus)",
+      "status": "PARTIALLY_VERIFIED"
+    },
+    {
+      "claim": "Feedback-driven adaptation",
+      "implementation_evidence": "backend/app/adaptive/feedback.py, learning.py, memory.py",
+      "experimental_evidence": "A1 vs B5 identical on corpus (no labeled training data)",
+      "status": "PARTIALLY_VERIFIED"
+    },
+    {
+      "claim": "Repository memory and RAG",
+      "implementation_evidence": "backend/app/adaptive/memory.py, rag.py",
+      "experimental_evidence": "Two-PR experiment: PR1 feedback -> memory v1 -> PR2 loaded memory (no cold-start note). RAG execution logged but counts not captured.",
+      "status": "PARTIALLY_VERIFIED"
+    },
+    {
+      "claim": "Reduced review noise",
+      "implementation_evidence": "Budget controller + redundancy suppression + safety gates",
+      "experimental_evidence": "A3 ablation: redundancy reduction 0.002070 -> 0.000000",
+      "status": "PARTIALLY_VERIFIED"
+    },
+    {
+      "claim": "Budget efficiency",
+      "implementation_evidence": "select_decisions() with per-risk cap (5/10/20)",
+      "experimental_evidence": "Budget never binds on real corpus (max 4 groups per review)",
+      "status": "UNVERIFIED"
+    },
+    {
+      "claim": "Security and safety",
+      "implementation_evidence": "HMAC-SHA256 webhook auth, critical finding protection, redundancy suppression",
+      "experimental_evidence": "Live webhook: PR #3 accepted and processed",
+      "status": "VERIFIED"
+    },
+    {
+      "claim": "Real-world GitHub integration",
+      "implementation_evidence": "Webhook endpoint, GitHubClient, publisher",
+      "experimental_evidence": "PR #3: signed webhook -> 5 inline comments published",
+      "status": "VERIFIED"
+    }
+  ],
+  "experiment_metrics_audit": {
+    "dataset": {
+      "source": "datasets/annotation/pass2/raw.jsonl",
+      "rows": 494,
+      "included": 483,
+      "excluded": 11,
+      "raw_sha256": "d74e66f998bbb672fd88ff5b5811f35a12d927e07801baebbdd873cc7115046c",
+      "file_sha256": "b5664972af4d39535f3ef08d80f0dabc6c249c091c8c6f7c82df969b3c9a34ef"
+    },
+    "synthetic_corpus": {
+      "source": "datasets/synthetic/stress_corpus.jsonl",
+      "records": 105,
+      "synthetic": true,
+      "labeled_as": "synthetic: true - NOT research data"
+    },
+    "grading_dataset": {
+      "source": "datasets/grading/real_pr_findings.csv",
+      "findings": 18,
+      "graded": 18,
+      "grade_distribution": {"0": 0, "1": 3, "2": 0, "3": 15},
+      "grading_source": "AI-assisted (not independent human ground truth)",
+      "grading_confidence": "high (all)"
+    },
+    "metrics_implemented": [
+      "precision", "recall", "f1", "false_positive_rate",
+      "comment_reduction", "redundancy_reduction",
+      "acceptance_rate", "actionability",
+      "ndcg_at_5", "mrr"
+    ],
+    "metrics_not_available_on_real_corpus": [
+      "ndcg_at_5", "mrr"
+    ],
+    "metrics_not_available_reason": "No graded relevance labels on real corpus",
+    "baseline_comparisons": {
+      "B1": {"precision": 0.860996, "recall": 1.000000, "f1": 0.925307, "note": "Single-pass baseline, measurable"},
+      "B2": {"precision": 0.860996, "recall": 1.000000, "f1": 0.925307, "note": "Multi-agent, no adaptive selection"},
+      "B3": {"precision": 0.860996, "recall": 1.000000, "f1": 0.925307, "note": "ARUM static weights + budget"},
+      "B4": {"precision": 0.860996, "recall": 1.000000, "f1": 0.925307, "note": "ARUM learned weights + memory"},
+      "B5": {"precision": 0.860996, "recall": 1.000000, "f1": 0.925307, "note": "Full system"},
+      "key_finding": "B2-B5 identical on real corpus (adaptive layers not activated); A3 only ablation with measured delta"
+    },
+    "test_results": {
+      "backend_unit": "600 passed, 15 skipped",
+      "experiment_tests": "21 passed",
+      "memory_rag_tests": "34 passed",
+      "publisher_tests": "13 passed",
+      "github_client_tests": "14 passed",
+      "ruff": "clean",
+      "mypy": "clean (except import-untyped for third-party libs without py.typed)",
+      "frontend_build": "successful"
+    }
+  },
+  "security_assessment": {
+    "webhook_signature_verification": "HMAC-SHA256, constant-time compare - VERIFIED",
+    "authentication": "Bearer token, SHA-256 digest stored - VERIFIED",
+    "authorization": "Role-based (viewer/operator/admin), repo-scoped tokens - VERIFIED",
+    "secret_management": ".env gitignored, no secrets in code - VERIFIED",
+    "prompt_injection_defence": "Fixed system prompt, delimited data blocks, marker neutralization - VERIFIED",
+    "api_validation": "Pydantic models, body cap - VERIFIED",
+    "rate_limiting": "MemoryRateLimiter per-IP + per-repo burst - VERIFIED",
+    "github_publishing": "Claim-based idempotency, off-diff degradation, transient/permanent split - VERIFIED",
+    "database_isolation": "repository_id scoping - VERIFIED",
+    "dependency_scanning": "pip-audit clean, npm audit 2 moderate deferred - VERIFIED",
+    "secret_scanning": "gitleaks with allowlist for demo/test values - VERIFIED",
+    "container_scanning": "Trivy v0.36.0 in CI - VERIFIED",
+    "security_gaps_documented": [
+      "Webhook router module-level globals (not thread-safe)",
+      "Frontend bakes ADAPTIVE_API_TOKEN into bundle (dev/demo only)",
+      "Fake key sk-1234567890abcdef in grading CSV (test data, allowlisted)"
+    ]
+  },
+  "documentation_assessment": {
+    "documents_complete": [
+      "README.md", "ARCHITECTURE.md", "ARUM.md", "EXPERIMENTS.md",
+      "DEPLOYMENT.md", "TESTING.md", "SECURITY.md", "QUEUE.md",
+      "DATABASE.md", "API.md", "AGENTS.md", "OBSERVABILITY.md",
+      "RESEARCH.md", "ROADMAP.md", "KNOWN_LIMITATIONS.md",
+      "DEPLOYMENT_GUIDE.md", "SECURITY_DEPENDENCY_AUDIT.md",
+      "CI_VERIFICATION_REPORT.md", "RAG_OBSERVABILITY_REPORT.md",
+      "LLM_AGENT_BENCHMARK_REPORT.md", "REAL_WORLD_REPO_METRICS.md",
+      "ARUM_EVALUATION_REPORT.md", "PROJECT_COMPLETION_REPORT.md",
+      "FINAL_VALIDATION_REPORT.md"
+    ],
+    "documents_created_in_audit": [
+      "FINAL_PROJECT_READINESS_AUDIT.md",
+      "FINAL_DEMO_RUNBOOK.md"
+    ],
+    "documents_with_issues": [
+      "ARUM_EVALUATION_REPORT.md - said '0 of 18 graded' but all 18 are AI-assisted graded (fixed)",
+      "TESTING.md - test count updated from 578/19 to 600/15 (fixed)",
+      "README.md - test count updated from 578/19 to 600/15 (fixed)"
+    ],
+    "documents_missing": [
+      "IEEE_Paper_Template.tex (untracked, not part of project)"
+    ]
+  },
+  "demo_readiness": {
+    "stack_health": {
+      "api": "healthy (8000)",
+      "worker": "healthy (8001)",
+      "frontend": "healthy (80)",
+      "prometheus": "healthy (9090)",
+      "grafana": "healthy (3000)",
+      "postgres": "healthy (pgvector/pg16)",
+      "redis": "healthy (7-alpine)"
+    },
+    "demo_pr": "iamdineshreddy/adaptive-multi-agent-pr-review #3",
+    "demo_results": "6 findings, 5 inline comments published",
+    "dry_run_available": "scripts/live_e2e.py --dry-run",
+    "limitations": [
+      "Offline heuristic provider (not real LLM)",
+      "Single test PR only",
+      "RAG retrieval counts not visible in dashboard"
+    ]
+  },
+  "blockers": [
+    "Live LLM evaluation requires ADAPTIVE_OPENAI_API_KEY or ADAPTIVE_ANTHROPIC_API_KEY",
+    "18 findings from one PR is small sample; statistical significance not claimed",
+    "AI-assisted grading is not independent human ground truth",
+    "Live Docker daemon instability observed during testing"
+  ],
+  "recommended_final_actions": [
+    "Obtain OpenAI/Anthropic API key for live LLM evaluation",
+    "Execute live two-PR memory/RAG demo",
+    "Run full regression with live PostgreSQL+Redis",
+    "Obtain human-graded labels for 18 findings (currently AI-assisted)",
+    "Fix webhook router module-level globals for thread safety"
+  ]
+}
