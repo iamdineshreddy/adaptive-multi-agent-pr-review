@@ -2,7 +2,7 @@
   "audit_metadata": {
     "audit_date": "2026-11-29",
     "repository": "https://github.com/iamdineshreddy/adaptive-multi-agent-pr-review",
-    "commit": "ace68f6b23728681e86328ece5a9690bab89ea5a",
+    "commit": "bad7964d3b42ac4891a2bac4c173cc59147ca6d3",
     "auditor": "Automated senior AI/ML engineering audit",
     "overall_verdict": "PARTIALLY_READY"
   },
@@ -141,7 +141,7 @@
       "key_finding": "B2-B5 identical on real corpus (adaptive layers not activated); A3 only ablation with measured delta"
     },
     "test_results": {
-      "backend_unit": "600 passed, 15 skipped",
+      "backend_unit": "609 passed, 19 skipped (13 live-DB tests self-skip without pgvector PostgreSQL; 6 Docker compose smoke skipped without Docker)",
       "experiment_tests": "21 passed",
       "memory_rag_tests": "34 passed",
       "publisher_tests": "13 passed",

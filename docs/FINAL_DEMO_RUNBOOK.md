@@ -2,7 +2,7 @@
 
 **Adaptive Multi-Agent AI System for GitHub Pull Request Review**
 
-**Commit:** ace68f6b23728681e86328ece5a9690bab89ea5a
+**Commit:** bad7964d3b42ac4891a2bac4c173cc59147ca6d3
 **Date:** 2026-11-29
 
 This document provides step-by-step instructions for demonstrating the system end-to-end, both offline (no external credentials) and with live GitHub integration (requires PAT).
