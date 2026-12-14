@@ -23,15 +23,17 @@ review-task rows) happen in ``app.orchestrator.service`` after the final state.
 from __future__ import annotations
 
 import asyncio
+import time
 from collections.abc import Callable, Coroutine
 from typing import Any
 
+import structlog
 from langgraph.graph import END, START, StateGraph
 
 from app.agents.contract import AgentScope
 from app.agents.registry import agent_metadata
 from app.orchestrator.plan import build_task_plan
-from app.orchestrator.runners import AgentRunner
+from app.orchestrator.runners import AgentRunner, RunnerResult
 from app.orchestrator.state import (
     NODE_FAN_OUT,
     NODE_PLAN,
@@ -40,6 +42,8 @@ from app.orchestrator.state import (
     TERMINAL_FAILED,
     OrchestrationState,
 )
+
+logger = structlog.get_logger(__name__)
 
 NodeFn = Callable[
     [OrchestrationState],
@@ -58,8 +62,17 @@ def make_plan_node(runner: AgentRunner) -> NodeFn:
     return plan
 
 
-def make_fan_out_node(runner: AgentRunner, agent_timeout_seconds: float) -> NodeFn:
-    """Run every unfinished planned agent; classify outcomes and record state."""
+def make_fan_out_node(
+    runner: AgentRunner,
+    agent_timeout_seconds: float,
+    max_concurrency: int = 10,
+) -> NodeFn:
+    """Run unfinished planned agents concurrently with bounded concurrency.
+
+    Each agent runs under its own timeout. A semaphore caps concurrency so a
+    single fan-out cannot overwhelm the broker or LLM provider. Results from all
+    agents are collected even when some fail, so partial findings are preserved.
+    """
 
     async def fan_out(state: OrchestrationState) -> dict[str, Any]:
         plan_keys = list(state["plan"]["agent_keys"])
@@ -67,23 +80,77 @@ def make_fan_out_node(runner: AgentRunner, agent_timeout_seconds: float) -> Node
         finished |= {f["agent_key"] for f in state["failed"]}
         targets = [key for key in plan_keys if key not in finished]
 
+        if not targets:
+            return {
+                "results": list(state["results"]),
+                "failed": list(state["failed"]),
+                "retries": dict(state["retries"]),
+                "pending": [],
+                "notes": list(state["notes"]),
+            }
+
         scope = AgentScope.from_dict(state["scope"])
-        results = list(state["results"])
-        failed = list(state["failed"])
+        results: list[dict[str, Any]] = list(state["results"])
+        failed: list[dict[str, Any]] = list(state["failed"])
         retries = dict(state["retries"])
         notes = list(state["notes"])
         pending: list[str] = []
+        semaphore = asyncio.Semaphore(max_concurrency)
 
-        for key in targets:
-            try:
-                outcome = await asyncio.wait_for(
-                    runner.run(key, scope), timeout=agent_timeout_seconds
+        async def run_one(key: str) -> tuple[str, RunnerResult | None]:
+            """Run one agent under the semaphore with per-agent timeout."""
+            async with semaphore:
+                started = time.monotonic()
+                logger.debug(
+                    "agent_started",
+                    review_id=str(scope.review_id),
+                    agent_key=key,
                 )
-            except TimeoutError:
-                note = (
-                    f"supervisor: {key} exceeded the {agent_timeout_seconds:g}s "
-                    "hard timeout; treating as a permanent failure."
+                try:
+                    outcome = await asyncio.wait_for(
+                        runner.run(key, scope), timeout=agent_timeout_seconds
+                    )
+                except TimeoutError:
+                    duration_ms = int((time.monotonic() - started) * 1000)
+                    logger.warning(
+                        "agent_timeout",
+                        review_id=str(scope.review_id),
+                        agent_key=key,
+                        timeout_seconds=agent_timeout_seconds,
+                        duration_ms=duration_ms,
+                    )
+                    return key, None
+                except Exception as exc:
+                    duration_ms = int((time.monotonic() - started) * 1000)
+                    logger.error(
+                        "agent_unexpected_error",
+                        review_id=str(scope.review_id),
+                        agent_key=key,
+                        error=str(exc),
+                        duration_ms=duration_ms,
+                    )
+                    return key, RunnerResult(
+                        agent_key=key,
+                        success=False,
+                        retryable=False,
+                        error=f"unexpected agent failure: {exc}",
+                    )
+                duration_ms = int((time.monotonic() - started) * 1000)
+                logger.info(
+                    "agent_completed",
+                    review_id=str(scope.review_id),
+                    agent_key=key,
+                    success=outcome.success,
+                    duration_ms=duration_ms,
                 )
+                return key, outcome
+
+        # Run all candidates concurrently, but never let one agent's exception
+        # abort the others.
+        outcomes = await asyncio.gather(*(run_one(key) for key in targets))
+
+        for key, outcome in outcomes:
+            if outcome is None:
                 failed.append(
                     {
                         "agent_key": key,
@@ -93,7 +160,10 @@ def make_fan_out_node(runner: AgentRunner, agent_timeout_seconds: float) -> Node
                         "attempts": retries.get(key, 0) + 1,
                     }
                 )
-                notes.append(note)
+                notes.append(
+                    f"supervisor: {key} exceeded the {agent_timeout_seconds:g}s "
+                    f"hard timeout; treating as a permanent failure."
+                )
                 continue
 
             if outcome.success:
@@ -109,6 +179,12 @@ def make_fan_out_node(runner: AgentRunner, agent_timeout_seconds: float) -> Node
                 notes.append(
                     f"supervisor: {key} hit a transient failure; retry queued."
                 )
+                logger.warning(
+                    "agent_transient_failure",
+                    review_id=str(scope.review_id),
+                    agent_key=key,
+                    error=outcome.error,
+                )
             else:
                 failed.append(
                     {
@@ -120,6 +196,12 @@ def make_fan_out_node(runner: AgentRunner, agent_timeout_seconds: float) -> Node
                 notes.append(
                     f"supervisor: {key} failed permanently: "
                     f"{outcome.error or 'unknown'}"
+                )
+                logger.warning(
+                    "agent_permanent_failure",
+                    review_id=str(scope.review_id),
+                    agent_key=key,
+                    error=outcome.error,
                 )
 
         return {
@@ -258,4 +340,3 @@ def infer_plan_keys(state: OrchestrationState) -> list[str]:
 def infer_agent_versions() -> dict[str, str]:
     """Registered agent key -> version (for reproducible plans)."""
     return {row["key"]: row["version"] for row in agent_metadata()}
-

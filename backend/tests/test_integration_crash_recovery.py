@@ -51,6 +51,18 @@ async def _require_services() -> None:
     try:
         async with engine.connect() as conn:
             await conn.execute(text("SELECT 1"))
+            # The schema requires pgvector; skip cleanly when it is unavailable
+            # instead of failing later on CREATE EXTENSION vector.
+            if (
+                await conn.execute(
+                    text("SELECT 1 FROM pg_extension WHERE extname = 'vector' LIMIT 1")
+                )
+            ).scalar() is None:
+                pytest.skip(
+                    f"pgvector extension not available at "
+                    f"{get_settings().database_url}; "
+                    "skipping crash-recovery integration tests."
+                )
     except Exception as exc:  # pragma: no cover - environment dependent
         pytest.skip(
             f"PostgreSQL not reachable at {get_settings().database_url} "
