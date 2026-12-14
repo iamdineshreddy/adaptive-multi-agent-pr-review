@@ -1,6 +1,6 @@
-"""LangGraph orchestration state machine (docs/AGENTS.md §2).
+"""LangGraph orchestration state machine (docs/AGENTS.md ?2).
 
-Graph topology (matches AGENTS.md §2):
+Graph topology (matches AGENTS.md ?2):
 
     SUPERVISOR_PLAN -> AGENT_FAN_OUT -> RETRY_AGENTS -> AGENT_FAN_OUT   (loop)
                           |-> COMPLETE (all agents done)
@@ -197,7 +197,7 @@ async def complete_node(state: OrchestrationState) -> dict[str, Any]:
 
 
 async def failed_node(state: OrchestrationState) -> dict[str, Any]:
-    """Diagnosed terminal: ≥1 agent failed permanently. Partial findings kept."""
+    """Diagnosed terminal: ?1 agent failed permanently. Partial findings kept."""
     keys = ", ".join(sorted({f["agent_key"] for f in state["failed"]}))
     root_cause = state["root_cause"] or (
         f"{len(state['failed'])} agent(s) permanently failed: {keys}"
@@ -258,3 +258,4 @@ def infer_plan_keys(state: OrchestrationState) -> list[str]:
 def infer_agent_versions() -> dict[str, str]:
     """Registered agent key -> version (for reproducible plans)."""
     return {row["key"]: row["version"] for row in agent_metadata()}
+
